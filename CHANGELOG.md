@@ -6,6 +6,17 @@ All notable changes to yIsobath are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Disk in use.** After a whole-disk survey, the right panel starts with
+  where the used space is: in the folders, outside them (local snapshots,
+  folders macOS would not list, file-system bookkeeping) and on the other
+  volumes macOS keeps beside your data (the system itself, startup, recovery,
+  swap). It also says how much macOS can free by itself. When the folders add
+  up to more than the disk holds, it explains why: files that share space
+  through APFS clones, as pnpm installs and Finder duplicates do, are counted
+  once per copy, so moving one copy to the Trash frees less than it shows.
+
 ## [0.1.1] - 2026-10-02
 
 ### Added

@@ -259,6 +259,27 @@ export const zh: Messages = {
 			older: "更早",
 		},
 		crumbs: "路径",
+		disk: {
+			title: "磁盘用量",
+			of: (used, capacity) => `已用 ${used} / ${capacity}`,
+			folders: "在文件夹里",
+			outside: "文件夹之外",
+			others: "其他卷",
+			othersHint: "macOS 系统本身、启动、恢复和虚拟内存",
+			outsideWhy: (snapshots, denied, deniedCount) => {
+				const parts = [
+					snapshots > 0 && `${snapshots} 个本地快照`,
+					deniedCount > 0 && `${denied} 个列不出的文件夹`,
+					"文件系统的元数据",
+				].filter((p): p is string => !!p);
+				return `不在任何文件夹里：${parts.join("、")}。`;
+			},
+			clones: (extra) =>
+				`文件夹加起来比这块卷实际占用的多出 ${extra}。共享空间的文件（APFS 克隆，比如 pnpm 装的依赖、访达里“复制”出来的副本）每个副本都算了一遍，所以把其中一份移到废纸篓，腾出的空间会比显示的少。`,
+			purgeable: (bytes) =>
+				`其中 ${bytes} 是 macOS 能自行释放的：缓存、本地快照和 iCloud 文件的本地副本。`,
+			partial: "这次测量提前停止了，文件夹加起来对不上磁盘用量。",
+		},
 		loose: {
 			files: (n) => `${n} 个文件`,
 			folders: (n) => `${n} 个文件夹`,

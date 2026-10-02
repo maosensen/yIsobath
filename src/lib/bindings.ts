@@ -86,6 +86,32 @@ export type DevOptions_Serialize = {
 	perf: boolean,
 };
 
+/**
+ *  The disk's used space beyond the folders a whole-disk survey lists. macOS
+ *  reports the APFS container as used, and the container is more than this
+ *  volume's folders: the other volumes, and space in no folder at all.
+ */
+export type DiskUse = {
+	/**
+	 *  What the surveyed volume itself uses: its folders, plus what sits
+	 *  outside them (local snapshots, folders it could not list, file-system
+	 *  bookkeeping).
+	 */
+	volumeUsed: number | null,
+	/**
+	 *  What the container's other volumes use: macOS itself, startup,
+	 *  recovery, swap.
+	 */
+	others: number | null,
+	/**
+	 *  What macOS says it could free by itself (caches, local snapshots,
+	 *  copies of iCloud files), when it says.
+	 */
+	purgeable: number | null,
+	/**  Local snapshots of the volume, when they could be listed. */
+	snapshots: number | null,
+};
+
 /**  The ten file types, in the order of `ISO_TYPE_KEYS` in the catalog. */
 export type FileKind = "vid" | "img" | "aud" | "mdl" | "src" | "bin" | "vmi" | "arc" | "doc" | "sys";
 
@@ -164,6 +190,11 @@ export type SurveyMeta_Deserialize = {
 	display: string,
 	/**  Path from the root to the home folder, shown as "~" (volume surveys). */
 	home?: string[] | null,
+	/**
+	 *  Where the disk's used space is beyond the folders (macOS volume
+	 *  surveys).
+	 */
+	disk?: DiskUse | null,
 };
 
 /**  What the instrument shows about the surveyed place. */
@@ -185,6 +216,11 @@ export type SurveyMeta_Serialize = {
 	display: string,
 	/**  Path from the root to the home folder, shown as "~" (volume surveys). */
 	home?: string[] | null,
+	/**
+	 *  Where the disk's used space is beyond the folders (macOS volume
+	 *  surveys).
+	 */
+	disk?: DiskUse | null,
 };
 
 /**  A node in the shape `Volume` reads (`src/instrument/volume.ts`). */

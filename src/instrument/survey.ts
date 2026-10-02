@@ -37,6 +37,15 @@ export function volumeOf(result: SurveyResult, when: string) {
 		when,
 		change: result.change ? changeOf(result.change) : undefined,
 		partial: result.stats.partial || undefined,
+		denied: result.stats.denied ?? 0,
+		disk: m.disk
+			? {
+					volumeUsed: m.disk.volumeUsed ?? 0,
+					others: m.disk.others ?? 0,
+					purgeable: m.disk.purgeable ?? undefined,
+					snapshots: m.disk.snapshots ?? undefined,
+				}
+			: undefined,
 	});
 }
 

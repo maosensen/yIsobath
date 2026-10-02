@@ -54,6 +54,9 @@ pub struct VolumeInfo {
     pub capacity: u64,
     /// Bytes still free for this user.
     pub free: u64,
+    /// Bytes this volume itself uses. On APFS the capacity and the free space
+    /// are the container's, shared by all its volumes; this is the one volume.
+    pub used: u64,
     /// File system name ("apfs").
     pub fs: String,
     /// The device it is mounted from ("disk3s5").
@@ -81,9 +84,47 @@ pub fn volume_info(path: &Path) -> Option<VolumeInfo> {
     Some(VolumeInfo {
         capacity: st.f_blocks * bsize,
         free: st.f_bavail * bsize,
+        // On APFS statfs counts the whole container as used; the volume's own
+        // share comes from getattrlist, the way `df` reads it.
+        used: space_used(&c).unwrap_or(st.f_blocks.saturating_sub(st.f_bfree) * bsize),
         fs: fs.to_uppercase(),
         device: from.trim_start_matches("/dev/").to_string(),
     })
+}
+
+/// The space one volume uses (`ATTR_VOL_SPACEUSED`). `mount` must be the
+/// volume's mount point; for any other path the call fails and this is `None`.
+#[cfg(target_os = "macos")]
+fn space_used(mount: &std::ffi::CStr) -> Option<u64> {
+    #[repr(C, packed(4))]
+    struct Reply {
+        length: u32,
+        used: libc::off_t,
+    }
+    let mut want = libc::attrlist {
+        bitmapcount: libc::ATTR_BIT_MAP_COUNT,
+        reserved: 0,
+        commonattr: 0,
+        volattr: libc::ATTR_VOL_INFO | libc::ATTR_VOL_SPACEUSED,
+        dirattr: 0,
+        fileattr: 0,
+        forkattr: 0,
+    };
+    let mut reply = Reply { length: 0, used: 0 };
+    // SAFETY: `mount` is NUL-terminated, `want` asks for exactly one off_t of
+    // volume attributes, and `reply` is large enough for its length word plus
+    // that value.
+    let rc = unsafe {
+        libc::getattrlist(
+            mount.as_ptr(),
+            (&mut want as *mut libc::attrlist).cast(),
+            (&mut reply as *mut Reply).cast(),
+            std::mem::size_of::<Reply>(),
+            0,
+        )
+    };
+    let used = reply.used;
+    (rc == 0 && used >= 0).then_some(used as u64)
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -100,6 +141,7 @@ pub fn volume_info(path: &Path) -> Option<VolumeInfo> {
     Some(VolumeInfo {
         capacity: st.f_blocks as u64 * frsize,
         free: st.f_bavail as u64 * frsize,
+        used: (st.f_blocks as u64).saturating_sub(st.f_bfree as u64) * frsize,
         fs: String::new(),
         device: String::new(),
     })
@@ -168,6 +210,72 @@ fn protected(home: Option<&Path>) -> Vec<PathBuf> {
     out
 }
 
+/// What macOS says it could free by itself on the volume holding `path`:
+/// caches, local snapshots, copies of iCloud files — what Finder calls
+/// purgeable. It is the space available "for important use" minus the plain
+/// available space. Reads the volume's attributes, nothing on it.
+#[cfg(target_os = "macos")]
+pub fn purgeable(path: &Path) -> Option<u64> {
+    use objc2_foundation::{
+        NSArray, NSNumber, NSString, NSURL, NSURLVolumeAvailableCapacityForImportantUsageKey,
+        NSURLVolumeAvailableCapacityKey,
+    };
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path.to_str()?));
+    // SAFETY: both are Foundation's own constant keys, initialised at load.
+    let (important, plain) = unsafe {
+        (
+            NSURLVolumeAvailableCapacityForImportantUsageKey,
+            NSURLVolumeAvailableCapacityKey,
+        )
+    };
+    let values = url
+        .resourceValuesForKeys_error(&NSArray::from_slice(&[important, plain]))
+        .ok()?;
+    let read = |key| {
+        values
+            .objectForKey(key)?
+            .downcast::<NSNumber>()
+            .ok()
+            .map(|n| n.longLongValue())
+    };
+    let gap = read(important)?.saturating_sub(read(plain)?);
+    Some(gap.max(0) as u64)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn purgeable(_path: &Path) -> Option<u64> {
+    None
+}
+
+/// How many APFS snapshots the volume holding `path` keeps (local Time
+/// Machine snapshots, and those other backup tools take). The space they hold
+/// is in no folder. Asks `diskutil`, which only lists them.
+#[cfg(target_os = "macos")]
+pub fn snapshot_count(path: &Path) -> Option<u32> {
+    let out = std::process::Command::new("/usr/sbin/diskutil")
+        .args(["apfs", "listSnapshots", "-plist"])
+        .arg(path)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    snapshots_in(&out.stdout)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn snapshot_count(_path: &Path) -> Option<u32> {
+    None
+}
+
+/// The entries under `Snapshots` in `diskutil apfs listSnapshots -plist`.
+#[cfg(target_os = "macos")]
+fn snapshots_in(plist_xml: &[u8]) -> Option<u32> {
+    let v = plist::Value::from_reader(std::io::Cursor::new(plist_xml)).ok()?;
+    let list = v.as_dictionary()?.get("Snapshots")?.as_array()?;
+    u32::try_from(list.len()).ok()
+}
+
 /// `/System/Volumes/Data/Users/x` → `/Users/x`.
 pub fn firmlinked(path: &Path) -> PathBuf {
     match path.strip_prefix(MAC_DATA_VOLUME) {
@@ -228,6 +336,31 @@ mod tests {
             ok("/Users/ada/github/../Library"),
             Some(Refusal::NotAbsolute)
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn snapshots_are_counted_from_diskutils_list() {
+        let none = br#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>Snapshots</key><array/></dict></plist>"#;
+        assert_eq!(snapshots_in(none), Some(0));
+        let two = br#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>Snapshots</key><array>
+<dict><key>SnapshotName</key><string>com.apple.TimeMachine.2026-10-01-120000.local</string><key>Purgeable</key><true/></dict>
+<dict><key>SnapshotName</key><string>com.apple.TimeMachine.2026-10-02-120000.local</string><key>Purgeable</key><true/></dict>
+</array></dict></plist>"#;
+        assert_eq!(snapshots_in(two), Some(2));
+        assert_eq!(snapshots_in(b"not a plist"), None);
+    }
+
+    /// The real volume: whatever it holds, the numbers hang together.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_data_volume_reports_its_own_use() {
+        let info = volume_info(Path::new(MAC_DATA_VOLUME)).unwrap();
+        // The data volume is one of several in its container
+        assert!(info.used > 0 && info.used < info.capacity - info.free);
+        assert!(purgeable(Path::new(MAC_DATA_VOLUME)).is_some());
     }
 
     #[cfg(target_os = "macos")]

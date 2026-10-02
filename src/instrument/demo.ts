@@ -25,6 +25,16 @@ export const ISO_VOLUME = {
 	surveyedAt: "2026-09-27T09:41",
 	/** 回放一次测量要多少秒(按目录顺序扫一圈)。 */
 	replaySeconds: 11.5,
+	/**
+	 * 文件夹之外的那些(见 VolumeDisk):这块卷自己用了 1.77 TB,比文件夹多出的
+	 * 那几十 GB 在 3 个本地快照里;其他卷 31 GB,和一台真机差不多。
+	 */
+	disk: {
+		volumeUsed: 1_772_400_000_000,
+		others: 31_060_000_000,
+		purgeable: 58_300_000_000,
+		snapshots: 3,
+	},
 } as const;
 
 // ---------- 随机 ----------

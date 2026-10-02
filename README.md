@@ -16,6 +16,10 @@ Here a Rust walker surveys the real disk.
 
 - It reads **names, on-disk sizes and modification times**, and never opens a
   file. Nothing leaves the computer.
+- For a whole-disk survey it also reads **where the rest of the used space
+  is**: the other volumes in the APFS container, local snapshots, and what
+  macOS can free by itself. That is why the disk can be fuller than its
+  folders.
 - It keeps **one snapshot per surveyed place**, holding folder names and sizes
   only, in the app's data folder. The next survey of that place uses it to show
   what grew in between.

@@ -95,6 +95,9 @@ function demo() {
 		device: ISO_VOLUME.device,
 		home: ["Users", "ada"],
 		when: ISO_VOLUME.surveyedAt,
+		free:
+			ISO_VOLUME.capacity - ISO_VOLUME.disk.volumeUsed - ISO_VOLUME.disk.others,
+		disk: ISO_VOLUME.disk,
 	});
 }
 

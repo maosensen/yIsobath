@@ -566,7 +566,11 @@ export function FindingsPanel({
 			className="iso-panel iso-findings"
 			aria-label={T.iso.findings.label}
 		>
-			<Head index="04" aside={T.iso.findings.count(v.findings.length)}>
+			<DiskSection volume={v} index={sections(v).disk} />
+			<Head
+				index={sections(v).reclaim}
+				aside={T.iso.findings.count(v.findings.length)}
+			>
 				{T.iso.findings.title}
 			</Head>
 			<p className="iso-big iso-big-amber">
@@ -577,7 +581,9 @@ export function FindingsPanel({
 					? T.iso.findings.inUse(
 							share,
 							used,
-							fmt.bytes(v.meta.capacity - v.bytes[0] + v.reclaimTotal),
+							fmt.bytes(
+								(v.meta.free ?? v.meta.capacity - v.bytes[0]) + v.reclaimTotal,
+							),
 						)
 					: v.meta.source === "volume" && v.meta.free !== undefined
 						? T.iso.findings.ofVolume(
@@ -703,6 +709,91 @@ export function FindingsPanel({
 	);
 }
 
+/**
+ * 右栏、底栏的编号从 04 接着往下排:整块盘先给「磁盘用量」(测完整块盘最先想知道的是满在哪),
+ * 然后是可回收,原生测量再有「和上次比」,年龄地层排在最后。
+ */
+export function sections(v: Volume) {
+	let n = 3;
+	const disk = v.meta.disk ? ++n : 0;
+	const reclaim = ++n;
+	const change = v.meta.source !== "demo" ? ++n : 0;
+	const two = (i: number) => String(i).padStart(2, "0");
+	return {
+		disk: two(disk),
+		reclaim: two(reclaim),
+		change: two(change),
+		strata: two(n + 1),
+	};
+}
+
+/** 文件夹之外的差额小于已用的 0.2%,就当它没有(元数据、测量期间写进来的文件)。 */
+const DISK_SLACK = 0.002;
+
+/**
+ * 整块盘的已用空间分三段:文件夹里(这次测到的)、文件夹之外(本地快照、列不出的、元数据)、
+ * 其他卷(系统、启动、恢复、虚拟内存)。文件夹加起来比这块卷还多,就是 APFS 克隆被每份各算了一次。
+ */
+function DiskSection({ volume: v, index }: { volume: Volume; index: string }) {
+	const d = v.meta.disk;
+	if (!d) return null;
+	const D = T.iso.disk;
+	const capacity = Math.max(1, v.meta.capacity);
+	const used = d.volumeUsed + d.others;
+	const folders = v.bytes[0];
+	const outside = d.volumeUsed - folders;
+	const slack = used * DISK_SLACK;
+	const width = (b: number) =>
+		`${((Math.max(0, b) / capacity) * 100).toFixed(2)}%`;
+	const denied = v.meta.denied ?? 0;
+	return (
+		<>
+			<Head index={index} aside={D.of(fmt.bytes(used), fmt.bytes(capacity))}>
+				{D.title}
+			</Head>
+			<div className="iso-disk" aria-hidden="true">
+				<span
+					data-part="folders"
+					style={{ width: width(Math.min(folders, d.volumeUsed)) }}
+				/>
+				<span data-part="outside" style={{ width: width(outside) }} />
+				<span data-part="others" style={{ width: width(d.others) }} />
+			</div>
+			<ul className="iso-disk-legend">
+				<li data-part="folders">
+					<i />
+					{D.folders}
+					<span>{fmt.bytes(folders)}</span>
+				</li>
+				{outside > slack && (
+					<li data-part="outside">
+						<i />
+						{D.outside}
+						<span>{fmt.bytes(outside)}</span>
+					</li>
+				)}
+				<li data-part="others" title={D.othersHint}>
+					<i />
+					{D.others}
+					<span>{fmt.bytes(d.others)}</span>
+				</li>
+			</ul>
+			{v.meta.partial ? (
+				<p className="iso-change-note">{D.partial}</p>
+			) : outside > slack ? (
+				<p className="iso-change-note">
+					{D.outsideWhy(d.snapshots ?? 0, fmt.count(denied), denied)}
+				</p>
+			) : outside < -slack ? (
+				<p className="iso-change-note">{D.clones(fmt.bytes(-outside))}</p>
+			) : null}
+			{d.purgeable !== undefined && d.purgeable > slack && (
+				<p className="iso-change-note">{D.purgeable(fmt.bytes(d.purgeable))}</p>
+			)}
+		</>
+	);
+}
+
 /** 正数带 +,负数带 −(和数字等宽的减号)。 */
 function signed(b: number) {
 	return `${b < 0 ? "−" : "+"}${fmt.bytes(Math.abs(b))}`;
@@ -724,7 +815,7 @@ function ChangeSection({
 	if (!c)
 		return (
 			<>
-				<Head index="05">{T.change.title}</Head>
+				<Head index={sections(v).change}>{T.change.title}</Head>
 				<p className="iso-change-note">
 					{v.meta.partial ? T.change.partial : T.change.first}
 				</p>
@@ -732,7 +823,7 @@ function ChangeSection({
 		);
 	return (
 		<>
-			<Head index="05" aside={signed(v.bytes[0] - c.was)}>
+			<Head index={sections(v).change} aside={signed(v.bytes[0] - c.was)}>
 				{T.change.since(
 					format(c.since, T.change.dateFormat, { locale: dateLocale() }),
 				)}
@@ -863,7 +954,7 @@ export function AgeStrata({
 	return (
 		<section className="iso-strata" aria-label={T.iso.strata.title}>
 			<div className="iso-strata-head">
-				<span className="iso-head-index">06</span>
+				<span className="iso-head-index">{sections(v).strata}</span>
 				<span className="iso-head-title">{T.iso.strata.title}</span>
 				<span className="iso-strata-scale">{T.iso.strata.scale}</span>
 				<span className="iso-strata-read">

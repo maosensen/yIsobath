@@ -64,6 +64,31 @@ pub struct SurveyMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub home: Option<Vec<String>>,
+    /// Where the disk's used space is beyond the folders (macOS volume
+    /// surveys).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub disk: Option<DiskUse>,
+}
+
+/// The disk's used space beyond the folders a whole-disk survey lists. macOS
+/// reports the APFS container as used, and the container is more than this
+/// volume's folders: the other volumes, and space in no folder at all.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskUse {
+    /// What the surveyed volume itself uses: its folders, plus what sits
+    /// outside them (local snapshots, folders it could not list, file-system
+    /// bookkeeping).
+    pub volume_used: f64,
+    /// What the container's other volumes use: macOS itself, startup,
+    /// recovery, swap.
+    pub others: f64,
+    /// What macOS says it could free by itself (caches, local snapshots,
+    /// copies of iCloud files), when it says.
+    pub purgeable: Option<f64>,
+    /// Local snapshots of the volume, when they could be listed.
+    pub snapshots: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -153,6 +178,16 @@ pub fn resolve(target: &SurveyTarget) -> std::io::Result<(PathBuf, SurveyMeta)> 
     }
     let info = system::volume_info(&path).unwrap_or_default();
     let is_volume = path == volume_root;
+    // Only an APFS container makes "used" more than this volume's folders
+    let disk = (is_volume && cfg!(target_os = "macos") && info.capacity > 0).then(|| DiskUse {
+        volume_used: info.used as f64,
+        others: info
+            .capacity
+            .saturating_sub(info.free)
+            .saturating_sub(info.used) as f64,
+        purgeable: system::purgeable(&path).map(|b| b as f64),
+        snapshots: system::snapshot_count(&path),
+    });
     let is_home = home.as_deref() == Some(path.as_path());
     let file_name = path
         .file_name()
@@ -200,6 +235,7 @@ pub fn resolve(target: &SurveyTarget) -> std::io::Result<(PathBuf, SurveyMeta)> 
             root: path.to_string_lossy().into_owned(),
             display,
             home: home_parts,
+            disk,
         },
     ))
 }

@@ -266,6 +266,28 @@ export const ja: Messages = {
 			older: "それ以前",
 		},
 		crumbs: "パス",
+		disk: {
+			title: "ディスクの使用量",
+			of: (used, capacity) => `${capacity} 中 ${used} 使用`,
+			folders: "フォルダの中",
+			outside: "フォルダの外",
+			others: "ほかのボリューム",
+			othersHint: "macOS 本体、起動、復旧、スワップ",
+			outsideWhy: (snapshots, denied, deniedCount) => {
+				const parts = [
+					snapshots > 0 && `ローカルスナップショット ${snapshots} 個`,
+					deniedCount > 0 && `一覧できなかったフォルダ ${denied}`,
+					"ファイルシステムの管理領域",
+				].filter((p): p is string => !!p);
+				return `どのフォルダにも入っていない分：${parts.join("、")}。`;
+			},
+			clones: (extra) =>
+				`フォルダの合計が、ボリュームの実際の使用量より ${extra} 多くなっています。容量を共有するファイル（pnpm がインストールした依存関係や Finder の「複製」などの APFS クローン）をコピーごとに数えているためで、1つをゴミ箱に入れても、空く容量は表示より少なくなります。`,
+			purgeable: (bytes) =>
+				`このうち ${bytes} は macOS が自分で解放できる分です（キャッシュ、ローカルスナップショット、iCloud ファイルのローカルコピー）。`,
+			partial:
+				"測量を途中で停止したため、フォルダの合計はディスクの使用量と合いません。",
+		},
 		loose: {
 			files: (n) => `${n} ファイル`,
 			folders: (n) => `${n} フォルダ`,

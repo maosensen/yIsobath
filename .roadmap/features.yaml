@@ -88,6 +88,17 @@ features:
       下次测同一个地方先比,右栏「05 Since …」给净变化和长得最多的 8 处(门槛 max(1 MB, 0.05%),增长不集中在
       一个孩子里才算一处,互不包含,new 标出)。只跟上一次比;~/github 快照 7.7 MB、写 26 ms、读回加对比 52 ms。
 
+  - id: disk-accounting
+    title: 磁盘用量:文件夹之外的空间在哪
+    area: 测量
+    status: done
+    completedAt: 2026-10-02
+    note: |
+      测整块盘时右栏最上面分三段:文件夹里 / 文件夹之外(本地快照、列不出的、元数据)/ 其他卷(系统、启动、
+      恢复、虚拟内存),外加 macOS 能自行释放的量。卷自身用量走 getattrlist(ATTR_VOL_SPACEUSED),APFS 上
+      statfs 给的是整个容器;purgeable 走 Foundation;快照个数走 diskutil(只列)。本机实测文件夹比数据卷多出
+      约 33 GB(APFS 克隆按份重复计),界面据此说明「移走一份腾不出那么多」。
+
   # —— 仪器 ——
   - id: relief-instrument
     title: 阶梯浮雕仪器(从 yLookbook 移植)

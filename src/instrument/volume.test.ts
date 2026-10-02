@@ -3,6 +3,7 @@ import type { SurveyResult } from "@/lib/bindings";
 import { setLocale } from "@/lib/text";
 import { ISO_RULES } from "./catalog";
 import { buildIsobathVolume, ISO_VOLUME } from "./demo";
+import { sections } from "./panels";
 import { volumeOf } from "./survey";
 import { demoVolume, F_FOLDED, Volume, type VolumeDraft } from "./volume";
 
@@ -17,6 +18,7 @@ function demo() {
 		device: ISO_VOLUME.device,
 		home: ["Users", "ada"],
 		when: ISO_VOLUME.surveyedAt,
+		disk: ISO_VOLUME.disk,
 	});
 }
 
@@ -268,9 +270,47 @@ describe("a native volume survey", () => {
 			root: "/System/Volumes/Data",
 			display: "Macintosh HD",
 			home: ["app"],
+			disk: {
+				volumeUsed: 1.2e12,
+				others: 3.1e10,
+				purgeable: 6.6e9,
+				snapshots: null,
+			},
 		}),
 		"2026-10-01T10:00",
 	);
+
+	it("keeps where the disk's space is beyond the folders", () => {
+		expect(v.meta.disk).toEqual({
+			volumeUsed: 1.2e12,
+			others: 3.1e10,
+			purgeable: 6.6e9,
+			snapshots: undefined,
+		});
+		expect(v.meta.denied).toBe(0);
+		// 编号接着排:磁盘用量 04、可回收 05、和上次比 06、年龄地层 07
+		expect(sections(v)).toEqual({
+			disk: "04",
+			reclaim: "05",
+			change: "06",
+			strata: "07",
+		});
+	});
+
+	it("numbers a folder survey and the demo without gaps", () => {
+		expect(sections(volumeOf(result({}), "2026-10-01T10:00"))).toEqual({
+			disk: "00",
+			reclaim: "04",
+			change: "05",
+			strata: "06",
+		});
+		expect(sections(demo())).toEqual({
+			disk: "04",
+			reclaim: "05",
+			change: "00",
+			strata: "06",
+		});
+	});
 
 	it("measures against the volume and shows home as ~", () => {
 		expect(v.meta.capacity).toBe(2e12);

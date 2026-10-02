@@ -74,6 +74,22 @@ export interface VolumeChange {
 	places: { path: string[]; was: number; now: number; new: boolean }[];
 }
 
+/**
+ * 整块盘的已用空间里,文件夹之外的那些(原生测量的整块盘、演示卷才有;
+ * `src-tauri/src/survey/mod.rs` 的 `DiskUse`)。macOS 说的「已用」是整个 APFS 容器,
+ * 比这块卷的文件夹多出其他卷,和不在任何文件夹里的空间。
+ */
+export interface VolumeDisk {
+	/** 这块卷自己用了多少:文件夹,加上文件夹之外的(本地快照、列不出的、文件系统的元数据)。 */
+	volumeUsed: number;
+	/** 同一个容器里其他卷用了多少:系统本身、启动、恢复、虚拟内存。 */
+	others: number;
+	/** macOS 说它能自己腾出来的(缓存、本地快照、iCloud 文件的本地副本);不知道就没有。 */
+	purgeable?: number;
+	/** 这块卷的本地快照有几个;列不出来就没有。 */
+	snapshots?: number;
+}
+
 export interface VolumeMeta {
 	/** 卷名,也是树根的名字。 */
 	name: string;
@@ -97,6 +113,10 @@ export interface VolumeMeta {
 	change?: VolumeChange;
 	/** 测量中途停下了(没列完,也就不和上次比)。 */
 	partial?: boolean;
+	/** 列不出来的文件夹有几个(原生测量)。 */
+	denied?: number;
+	/** 整块盘的已用空间里文件夹之外的那些。 */
+	disk?: VolumeDisk;
 }
 
 /** Volume 读的树:演示卷的生成器和原生测量(src-tauri/src/survey/emit.rs)交过来的都是这个形状。 */

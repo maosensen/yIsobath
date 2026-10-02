@@ -55,6 +55,24 @@ fn main() {
         emitted.as_secs_f64() * 1000.0
     );
     println!("payload     {:.1} MB of JSON", json.len() as f64 / 1e6);
+    if let Some(d) = &result.meta.disk {
+        let capacity = result.meta.capacity;
+        let used = capacity - result.meta.free;
+        println!(
+            "disk        {:.1} GB used of {:.1} GB · this volume {:.1} GB · other volumes {:.1} GB",
+            used / 1e9,
+            capacity / 1e9,
+            d.volume_used / 1e9,
+            d.others / 1e9
+        );
+        println!(
+            "outside     {:.1} GB not in any listed folder · {} snapshots · purgeable {}",
+            (d.volume_used - st.bytes) / 1e9,
+            d.snapshots.map_or("?".into(), |n| n.to_string()),
+            d.purgeable
+                .map_or("?".into(), |b| format!("{:.1} GB", b / 1e9))
+        );
+    }
     let r = &result.root;
     if let Some(kids) = &r.children {
         let mut kids: Vec<_> = kids.iter().collect();

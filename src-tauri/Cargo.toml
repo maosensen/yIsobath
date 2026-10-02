@@ -45,6 +45,14 @@ trash = "5"
 # statfs / statvfs for volume capacity.
 libc = "0.2"
 
+# The disk's space outside the folders a whole-disk survey lists
+# (`survey::system::purgeable` / `snapshot_count`). Already in the tree through
+# the window layer; listed here to call them directly.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+plist = "1"
+
 [dev-dependencies]
 tempfile = "3"
 

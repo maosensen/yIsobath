@@ -1099,6 +1099,63 @@
 	color: var(--iso-ink-2);
 }
 
+/* 磁盘用量:整条是容器的容量,三段是文件夹里 / 文件夹之外 / 其他卷,剩下的是空闲 */
+.isobath .iso-disk {
+	display: flex;
+	height: 6px;
+	gap: 1px;
+	margin-top: 4px;
+	background: rgba(168, 236, 255, 0.05);
+}
+
+.isobath .iso-disk span[data-part="folders"],
+.isobath .iso-disk-legend li[data-part="folders"] i {
+	background: var(--iso-ice);
+}
+
+.isobath .iso-disk span[data-part="outside"],
+.isobath .iso-disk-legend li[data-part="outside"] i {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--iso-ice) 0 1px,
+		transparent 1px 3px
+	);
+}
+
+.isobath .iso-disk span[data-part="others"],
+.isobath .iso-disk-legend li[data-part="others"] i {
+	background: var(--iso-faint);
+}
+
+/* 一段一行,数字靠右对齐,和构成那一栏的读法一样 */
+.isobath .iso-disk-legend {
+	display: grid;
+	gap: 5px;
+	margin: 9px 0 10px;
+	padding: 0;
+	list-style: none;
+	font: 400 9.5px / 1 var(--iso-mono);
+	color: var(--iso-dim);
+}
+
+.isobath .iso-disk-legend li {
+	display: grid;
+	grid-template-columns: 7px 1fr auto;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+
+.isobath .iso-disk-legend i {
+	width: 7px;
+	height: 7px;
+}
+
+.isobath .iso-disk-legend span {
+	color: var(--iso-ink-2);
+	text-align: right;
+}
+
 .isobath .iso-find-list {
 	margin: 0;
 	padding: 0;

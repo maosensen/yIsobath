@@ -5569,6 +5569,9 @@ version = "0.1.1"
 dependencies = [
  "libc",
  "log",
+ "objc2",
+ "objc2-foundation",
+ "plist",
  "rayon",
  "serde",
  "serde_json",

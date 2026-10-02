@@ -368,6 +368,36 @@ export const en = {
 			older: "older",
 		},
 		crumbs: "Path",
+		/** A whole-disk survey: where the used space is beyond the folders. */
+		disk: {
+			title: "Disk in use",
+			of: (used: string, capacity: string) => `${used} of ${capacity}`,
+			folders: "In the folders",
+			outside: "Outside the folders",
+			others: "Other volumes",
+			othersHint: "macOS itself, startup, recovery and swap",
+			/** `denied` is formatted; 0 snapshots or 0 folders leave that part out. */
+			outsideWhy: (snapshots: number, denied: string, deniedCount: number) => {
+				const parts = [
+					snapshots > 0 &&
+						`${snapshots} local ${snapshots === 1 ? "snapshot" : "snapshots"}`,
+					deniedCount > 0 &&
+						`${denied} ${deniedCount === 1 ? "folder" : "folders"} it could not list`,
+					"file-system bookkeeping",
+				].filter((p): p is string => !!p);
+				const list =
+					parts.length > 1
+						? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
+						: parts[0];
+				return `Not in any folder: ${list}.`;
+			},
+			clones: (extra: string) =>
+				`The folders add up to ${extra} more than the volume holds. Files that share space (APFS clones, such as pnpm installs and Finder duplicates) were counted once per copy, so moving one copy to the Trash frees less than it shows.`,
+			purgeable: (bytes: string) =>
+				`macOS can free ${bytes} of this by itself: caches, local snapshots and copies of iCloud files.`,
+			partial:
+				"The survey stopped early, so the folders do not add up to the disk.",
+		},
 		/** The piece that stands for a folder's loose files, named by count. */
 		loose: {
 			files: (n: string, count: number) =>
